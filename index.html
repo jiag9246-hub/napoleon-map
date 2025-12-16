@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>拿破崙生平動態路徑地圖</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <style>
+        #map { height: 800px; width: 100%; }
+        .legend { 
+            background: white; 
+            padding: 10px; 
+            border-radius: 5px; 
+            box-shadow: 0 0 10px rgba(0,0,0,0.2);
+            z-index: 400;
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+        }
+        .legend div { margin: 5px 0; }
+        .red-line { background: red; width: 20px; height: 5px; display: inline-block; margin-right: 5px; }
+        .gray-line { background: gray; width: 20px; height: 5px; display: inline-block; margin-right: 5px; }
+        .black-line { background: black; width: 20px; height: 5px; display: inline-block; margin-right: 5px; }
+        .info-box {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: white;
+            padding: 15px;
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.2);
+            max-width: 300px;
+            display: none;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    <div class="legend">
+        <div><div class="red-line"></div> 正面影響事件</div>
+        <div><div class="gray-line"></div> 負面影響事件</div>
+        <div><div class="black-line"></div> 致死亡相關事件</div>
+    </div>
+    <div class="info-box" id="infoBox"></div>
+
+    <script>
+        const map = L.map('map').setView([46.2276, 8.2623], 5);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        // 嚴格按時間先後排序，每個事件補充精確時間
+        const napoleonData = [
+            {
+                name: "科西嘉島阿雅克肖",
+                time: "1769年8月15日",
+                coords: [41.9239, 8.7395],
+                event: "拿破崙出生地",
+                type: "positive",
+                detail: "拿破崙·波拿巴誕生於科西嘉島的阿雅克肖城。他的父親卡洛·波拿巴是當地知名律師，家族隸屬義大利貴族後裔，母親萊蒂西亞則以堅毅果斷的性格聞名。此時科西嘉島剛被熱那亞共和國割讓給法國僅一年，島上民族主義情緒高漲，拿破崙童年時常聽聞反抗法國統治的故事，這對他日後的野心與愛國情懷埋下了深遠伏筆。"
+            },
+            {
+                name: "巴黎軍事學院",
+                time: "1784年10月—1785年9月",
+                coords: [48.8566, 2.3522],
+                event: "就讀軍事院校",
+                type: "positive",
+                detail: "拿破崙以優異成績從布列納軍校畢業，進入巴黎軍事學院深造，專攻炮兵學。當時他因科西嘉口音與矮小身材備受同學排擠，卻將所有精力投入學業與戰術研究。他僅用一年時間，就完成了原本需要三年的課程，畢業時被授予炮兵少尉軍銜。在校期間，他潛心鑽研歐洲歷代名將的戰爭紀錄，尤其推崇亞歷山大大帝與凱撒，這些積累成為他日後軍事指揮的核心基礎。"
+            },
+            {
+                name: "土倫",
+                time: "1793年9月—12月",
+                coords: [43.1242, 5.928],
+                event: "土倫戰役成名",
+                type: "positive",
+                detail: "法國大革命進入關鍵階段，保王黨聯合英國軍隊占領土倫港，威脅革命政權的存續。時年24歲的拿破崙被任命為炮兵指揮官，他大膽革新戰術，放棄傳統正面進攻，選擇在高地部署重型火炮，轟擊港內英國艦隊與守軍陣地。他親自督導炮兵陣地建設，甚至在戰場上身先士卒，最終成功逼退英軍，收復土倫港。此役不僅讓拿破崙一戰成名，更被革命政府破格提拔為准將，開啟了他的軍事騰飛之路。"
+            },
+            {
+                name: "埃及開羅",
+                time: "1798年7月—1799年8月",
+                coords: [30.0444, 31.2357],
+                event: "遠征埃及",
+                type: "gray",
+                detail: "拿破崙受法國督政府派遣，率領3萬大軍遠征埃及，企圖切斷英國與印度殖民地的海上交通線，瓦解英國的全球霸權。戰役初期，法軍勢如破竹，陸軍先後擊敗馬木留克軍團，占領開羅與亞歷山大港；但海軍卻在阿布基爾海戰中慘遭英國名將納爾遜率領的艦隊全殲。此後法軍後勤補給徹底中斷，陷入孤立無援的境地，加上埃及當地疫病蔓延，士兵傷亡慘重。1799年，拿破崙得知法國本土政局動盪，遂拋下遠征軍，秘密搭乘小船返回巴黎，此次遠征最終以失敗告終，耗費了法國大量人力物力，卻未達成任何戰略目標。"
+            },
+            {
+                name: "巴黎",
+                time: "1799年11月9日—10日",
+                coords: [48.8566, 2.3522],
+                event: "霧月政變",
+                type: "positive",
+                detail: "拿破崙聯合西哀士等政壇人士，發動軍事政變，推翻腐敗無能的督政府。他以「穩定法國政局」為旗號，獲得軍隊與民眾的廣泛支持，隨後建立執政府，自任第一執政，掌握法國最高權力。執政期間，他頒布《拿破崙法典》，整頓財政、改革教育、強化中央集權，結束了法國大革命以來長達十年的動盪局面，為他日後稱帝建立法蘭西第一帝國奠定了堅實的政治與社會基礎。"
+            },
+            {
+                name: "維也納",
+                time: "1805年12月2日",
+                coords: [48.2082, 16.3738],
+                event: "奧斯特里茨戰役",
+                type: "positive",
+                detail: "拿破崙率領7萬法軍，在奧地利的奧斯特里茨村與俄羅斯、奧地利聯軍展開決戰，史稱「三皇會戰」——法皇拿破崙、俄皇亞歷山大一世、奧皇弗朗茨二世均親臨戰場。拿破崙巧妙利用地形，故意示弱引誘聯軍進攻，隨後集中優勢兵力突擊聯軍右翼，最終以不到萬人的傷亡代價，殲滅聯軍超過3萬人。此役不僅粉碎了第三次反法同盟的圍剿，更迫使奧地利簽訂《普雷斯堡和約》，割讓大片領土給法國，成為拿破崙軍事生涯的巔峰之作，法蘭西第一帝國的霸主地位就此確立。"
+            },
+            {
+                name: "莫斯科",
+                time: "1812年6月—12月",
+                coords: [55.7558, 37.6176],
+                event: "遠征俄羅斯失敗",
+                type: "gray",
+                detail: "拿破崙糾集歐洲各附庸國軍隊，組成60萬大軍遠征俄羅斯，企圖迫使俄羅斯臣服於法國的霸權之下。俄軍統帥庫圖佐夫採取「焦土戰術」，主動撤退，沿途焚毀村莊與糧草，不與法軍正面決戰。法軍雖順利占領莫斯科，但俄軍早已焚城，城內空無一物，糧草補給完全斷絕。同年10月，俄羅斯嚴冬提前到來，法軍士兵衣不蔽體、食不果腹，在撤退途中遭遇俄軍追擊與遊擊隊襲擊，損失慘重。最終60萬大軍僅剩不到3萬人逃回法國，此次慘敗成為拿破崙帝國由盛轉衰的轉捩點，也讓歐洲各國看到了法軍的虛弱之處。"
+            },
+            {
+                name: "萊比錫",
+                time: "1813年10月16日—19日",
+                coords: [51.3397, 12.3714],
+                event: "萊比錫會戰失敗",
+                type: "gray",
+                detail: "第六次反法同盟集結俄、普、奧、瑞典等國超過80萬大軍，在德國萊比錫與拿破崙率領的40萬法軍展開決戰，史稱「民族會戰」。戰役初期，法軍憑藉拿破崙的卓越指揮，一度佔據上風；但同盟軍兵力源源不斷，法軍卻後繼乏力，加上部分附庸國軍隊臨陣倒戈，法軍最終全線崩潰。此役法軍損失超過20萬人，丟失了整個德意志地區的控制權，被迫撤回法國本土。萊比錫會戰的失敗，標誌著拿破崙在歐洲大陸的霸權開始瓦解，反法同盟軍隨即揮師西進，直逼巴黎。"
+            },
+            {
+                name: "楓丹白露宮",
+                time: "1814年4月6日",
+                coords: [48.4033, 2.6883],
+                event: "第一次退位",
+                type: "gray",
+                detail: "反法同盟軍攻占巴黎，法國元老院宣布廢黜拿破崙的帝位。拿破崙在楓丹白露宮被迫簽署退位詔書，同盟軍出於體面，允許他保留「皇帝」稱號，並將地中海的厄爾巴島劃為他的領地，每年撥付200萬法郎年金。退位後，拿破崙離開巴黎，前往厄爾巴島，他的軍隊被解散，法蘭西第一帝國正式滅亡，波旁王朝隨即復辟。但此時拿破崙並未放棄復辟的念頭，他在島上密切關注歐洲政局，等待東山再起的時機。"
+            },
+            {
+                name: "滑鐵盧",
+                time: "1815年6月18日",
+                coords: [50.688, 4.4357],
+                event: "滑鐵盧戰役慘敗",
+                type: "gray",
+                detail: "拿破崙此前逃離厄爾巴島，於3月1日登陸法國，僅用20天兵不血刃占領巴黎，重建「百日王朝」。第六次反法同盟迅速集結70萬大軍圍剿，拿破崙率領7萬法軍，在比利時滑鐵盧與威靈頓公爵率領的英軍展開決戰。戰役中，法軍多次發起猛攻，但因援軍未能及時趕到，最終被英軍與布呂歇爾率領的普軍前後夾擊，全線潰敗。滑鐵盧戰役的失敗，徹底終結了拿破崙的軍事與政治生涯，他的復辟夢想化為泡影。"
+            },
+            {
+                name: "聖赫勒拿島",
+                time: "1815年10月—1821年5月5日",
+                coords: [-15.9425, -5.7147],
+                event: "流放並逝世",
+                type: "black",
+                detail: "拿破崙第二次簽署退位詔書後向英國海軍投降，被流放到大西洋中部的聖赫勒拿島——一個遠離歐洲、四面環海的孤島，並派人嚴密監視。在島上的六年裡，拿破崙過著幽禁的生活，他回憶自己的戎馬生涯，口述回憶錄，並與隨從探討戰術與政治。1821年5月5日，拿破崙在島上的朗伍德莊園病逝，享年52歲。關於他的死因，當時的官方結論是胃癌；但後世學者提出中毒說，認為他是被人投毒致死，這一爭議至今仍未平息。1840年，法國政府將他的遺體迎回巴黎，安葬在榮軍院，供後人瞻仰。"
+            }
+        ];
+
+        const markers = [];
+        const colorMap = { positive: 'red', gray: 'gray', black: 'black' };
+
+        napoleonData.forEach((item, index) => {
+            const marker = L.marker(item.coords).addTo(map);
+            marker.bindTooltip(`${item.name}（${item.time}）`, { permanent: false, direction: 'top' });
+            markers.push(marker);
+
+            marker.on('dblclick', () => {
+                const infoBox = document.getElementById('infoBox');
+                infoBox.innerHTML = `
+                    <h3>${item.name}</h3>
+                    <p><strong>時間：</strong>${item.time}</p>
+                    <p><strong>事件：</strong>${item.event}</p>
+                    <p><strong>影響類型：</strong>${item.type === 'positive' ? '正面' : item.type === 'gray' ? '負面' : '致死亡相關'}</p>
+                    <p><strong>詳細介紹：</strong>${item.detail}</p>
+                `;
+                infoBox.style.display = 'block';
+            });
+
+            if (index > 0) {
+                const prevCoords = napoleonData[index - 1].coords;
+                const currCoords = item.coords;
+                const lineColor = colorMap[item.type];
+                L.polyline([prevCoords, currCoords], {
+                    color: lineColor,
+                    weight: 3,
+                    opacity: 0.8
+                }).addTo(map);
+            }
+        });
+
+        map.on('click', () => {
+            document.getElementById('infoBox').style.display = 'none';
+        });
+    </script>
+</body>
+</html>
